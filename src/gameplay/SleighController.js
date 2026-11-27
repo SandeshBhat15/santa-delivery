@@ -94,9 +94,12 @@ export class SleighController {
     this._hasCrashed = false;
     this._crashGraceUntil = 0;
 
-    // Follow camera offset & sensitivity (calibrated close third-person follow camera for mini rig)
-    this.camDistance = isMobile ? 0.72 : 0.65;
-    this.camHeight = isMobile ? 0.28 : 0.25;
+    // Follow camera offset & sensitivity
+    // Desktop: tight cinematic view (1920×1080 widescreen gives plenty of horizontal context)
+    // Mobile portrait: camera pulled further back and higher so the open winter landscape is visible,
+    // matching the spacious feel of the desktop view.
+    this.camDistance = isMobile ? 1.6 : 0.65;
+    this.camHeight   = isMobile ? 0.55 : 0.25;
 
     // Santa Throw Animation State
     this.santaRigNode = null;
@@ -1313,7 +1316,9 @@ export class SleighController {
       -Math.cos(this.rotationY)
     );
     const pitchLookOffset = this.pitch * 0.22;
-    this.camLookPos.copy(this.position).addScaledVector(this._camForwardVec, 0.65);
+    // Look-ahead forward: scale with camDistance so the horizon is always framed ahead
+    const lookForward = this.camDistance * 0.4 + 0.3;
+    this.camLookPos.copy(this.position).addScaledVector(this._camForwardVec, lookForward);
     this.camLookPos.y = this.position.y + 0.12 + pitchLookOffset;
 
     // First frame initialization of look target

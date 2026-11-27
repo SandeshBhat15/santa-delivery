@@ -157,15 +157,23 @@ export class MobileFog {
     const rawEdgeDist = this._computeNearestUnloadedEdge(camera, loadedChunks, chunkSize);
     this.nearestEdgeDist = rawEdgeDist;
 
-    // fogFar = distance from the CAMERA to the nearest unloaded edge ahead and to the sides, minus 4 m
-    // For mobile: dense sky-blended fog capped to 26m max, near at 5m
+    // Mobile fog: use wider range than desktop so the landscape looks open from the pulled-back camera.
+    // The fog far plane adapts to the nearest unloaded chunk edge (seamless horizon).
+    // During blizzard, the weather intensity contracts the range matching desktop proportionally.
+    const weatherIntensity = window.weatherEngine ? (window.weatherEngine.weatherIntensity || 0.0) : 0.0;
     let targetFar, targetNear;
     if (this.isMobile) {
-      targetFar = THREE.MathUtils.clamp(rawEdgeDist - 2.0, 36.0, 52.0);
-      targetNear = Math.max(targetFar * 0.35, 14.0);
+      // Pull fog back further — camera is 1.6 m behind sleigh vs 0.65 m on desktop,
+      // so the same scene depth requires ~2.4× the fog distance to look equivalent.
+      const baseFar = THREE.MathUtils.clamp(rawEdgeDist - 2.0, 36.0, 52.0);
+      targetFar  = baseFar - weatherIntensity * 10.0;
+      targetNear = Math.max(targetFar * 0.35, 14.0 - weatherIntensity * 1.5);
     } else {
-      targetFar = THREE.MathUtils.clamp(rawEdgeDist - 4.0, 28.0, 55.0);
-      targetNear = Math.max(targetFar * 0.35, 12.0);
+      // Desktop: use weather-engine values directly (weatherEngine also writes scene.fog on desktop)
+      const weatherFar  = 22.0 - weatherIntensity * 10.0;
+      const weatherNear = 3.5  - weatherIntensity * 1.7;
+      targetFar  = THREE.MathUtils.clamp(Math.min(weatherFar, rawEdgeDist - 2.0), 15.0, 22.0);
+      targetNear = Math.max(Math.min(weatherNear, targetFar * 0.35), 1.0);
     }
 
     // Smooth over ~1 s: exponential smoothing lerp factor alpha = 1.0 - Math.exp(-delta / 1.0)
